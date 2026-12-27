@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#08090c">
+<title>Heartwood Monitor · IceRoot</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230e1015'/%3E%3Cpath d='M16 6l8.5 5v10L16 26l-8.5-5V11z' fill='none' stroke='%236ae2e9' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body class="min-h-screen">
+
+<header class="sticky top-0 z-30 border-b border-ink-800 bg-ink-950/85 backdrop-blur-md">
+  <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3 sm:px-6">
+    <div class="flex min-w-0 flex-1 items-center gap-3">
+      <svg class="size-8 shrink-0" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <rect width="32" height="32" rx="8" class="fill-ink-850"/>
+        <path d="M16 6l8.5 5v10L16 26l-8.5-5V11z" class="stroke-ice-400" stroke-width="1.75"/>
+        <path d="M16 6v20M7.5 11L24.5 21M24.5 11L7.5 21" class="stroke-ice-400/35" stroke-width="1"/>
+      </svg>
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <h1 class="text-[15px] font-semibold tracking-tight">Heartwood Monitor</h1>
+          <span id="net-chip" class="chip border-ink-700 bg-ink-850 text-ink-400">—</span>
+        </div>
+        <p id="meta-line" class="truncate font-mono text-[11px] text-ink-500">Connecting to relay API…</p>
+      </div>
+    </div>
+    <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+      <span id="live-chip" class="chip border-ink-700 bg-ink-850 text-ink-400">
+        <span id="live-dot" class="size-1.5 rounded-full bg-ink-500"></span>
+        <span id="live-label">Connecting</span>
+      </span>
+      <span id="validator-chip" class="chip border-ink-700 bg-ink-850 text-ink-400">—</span>
+      <div class="ml-auto flex gap-2 sm:ml-2">
+        <button id="copy-proof-btn" type="button" class="btn btn-primary">
+          <svg class="size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5" y="5" width="8.5" height="8.5" rx="1.5"/><path d="M10.5 5V3.5A1.5 1.5 0 0 0 9 2H3.5A1.5 1.5 0 0 0 2 3.5V9a1.5 1.5 0 0 0 1.5 1.5H5"/></svg>
+          Sync proof
+        </button>
+        <button id="test-alert-btn" type="button" class="btn">
+          <svg class="size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 2a4 4 0 0 0-4 4v2.5L2.75 11h10.5L12 8.5V6a4 4 0 0 0-4-4zM6.5 13a1.5 1.5 0 0 0 3 0"/></svg>
+          Test alert
+        </button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="mx-auto max-w-7xl space-y-4 px-4 py-5 sm:space-y-5 sm:px-6 sm:py-6">
+
+  <div id="err-banner" class="hidden rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-[13px] text-rose-200"></div>
+
+  <section aria-label="Chain metrics" class="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-ink-800 bg-ink-800 sm:grid-cols-3 xl:grid-cols-6">
+    <div class="bg-ink-900 p-4">
+      <p class="eyebrow">Block height</p>
+      <p id="k-height" class="num mt-1.5 text-xl font-semibold tracking-tight sm:text-2xl">—</p>
+      <div class="mt-2.5 h-1 overflow-hidden rounded-full bg-ink-800"><div id="k-bar" class="h-full rounded-full bg-ice-400 transition-[width] duration-500" style="width:0%"></div></div>
+      <p id="k-target" class="num mt-1.5 text-[11px] text-ink-500">—</p>
+    </div>
+    <div class="bg-ink-900 p-4">
+      <p class="eyebrow">Finalized</p>
+      <p id="k-final" class="num mt-1.5 text-xl font-semibold tracking-tight sm:text-2xl">—</p>
+      <p id="k-lag" class="num mt-2 text-[11px] text-ink-500">—</p>
+    </div>
+    <div class="bg-ink-900 p-4">
+      <p class="eyebrow">Sync</p>
+      <p id="k-sync" class="mt-1.5 text-xl font-semibold tracking-tight sm:text-2xl">—</p>
+      <p id="k-stage" class="num mt-2 text-[11px] text-ink-500">—</p>
+    </div>
+    <div class="bg-ink-900 p-4">
+      <p class="eyebrow">Round</p>
+      <p id="k-round" class="num mt-1.5 text-xl font-semibold tracking-tight sm:text-2xl">—</p>
+      <p id="k-seats" class="num mt-2 text-[11px] text-ink-500">—</p>
+    </div>
+    <div class="bg-ink-900 p-4">
+      <p class="eyebrow">Last block</p>
+      <p id="k-age" class="num mt-1.5 text-xl font-semibold tracking-tight sm:text-2xl">—</p>
+      <p id="k-speed" class="num mt-2 text-[11px] text-ink-500">—</p>
+    </div>
+    <div class="bg-ink-900 p-4">
+      <p class="eyebrow">Your validator</p>
+      <p id="k-val-name" class="mt-1.5 truncate text-xl font-semibold tracking-tight sm:text-2xl">—</p>
+      <p id="k-val-sub" class="num mt-2 truncate text-[11px] text-ink-500">—</p>
+    </div>
+  </section>
+
+  <section class="grid gap-4 sm:gap-5 lg:grid-cols-12">
+    <div class="panel lg:col-span-8">
+      <div class="panel-head">
+        <div class="flex items-baseline gap-3">
+          <h2 id="round-title" class="panel-title">Round —</h2>
+          <span id="slot-next" class="num text-[11px] text-ink-500"></span>
+        </div>
+        <span id="slot-summary" class="num text-[11px] text-ink-400">—</span>
+      </div>
+      <div class="p-4">
+        <div id="slot-grid" class="grid grid-cols-[repeat(auto-fill,minmax(1.85rem,1fr))] gap-1.5"></div>
+        <ul class="mt-3.5 flex flex-wrap gap-x-4 gap-y-1.5 text-[11px] text-ink-500">
+          <li class="flex items-center gap-1.5"><span class="size-2.5 rounded-sm border border-emerald-500/40 bg-emerald-500/20"></span>Produced</li>
+          <li class="flex items-center gap-1.5"><span class="size-2.5 rounded-sm border border-rose-500/40 bg-rose-500/20"></span>Missed</li>
+          <li class="flex items-center gap-1.5"><span class="size-2.5 rounded-sm border border-ink-300 bg-ink-700"></span>Next</li>
+          <li class="flex items-center gap-1.5"><span class="size-2.5 rounded-sm border border-ink-700 bg-ink-850"></span>Pending</li>
+          <li class="flex items-center gap-1.5"><span class="size-2.5 rounded-sm ring-1 ring-ice-400"></span>You</li>
+        </ul>
+      </div>
+      <div class="border-t border-ink-800 p-4">
+        <div class="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+          <h3 class="eyebrow">Height &amp; finality lag</h3>
+          <div class="flex items-center gap-3 text-[11px]">
+            <span class="flex items-center gap-1.5 text-ink-400"><span class="h-0.5 w-3 rounded bg-ice-400"></span><span id="chart-height" class="num">—</span></span>
+            <span class="flex items-center gap-1.5 text-ink-400"><span class="h-0.5 w-3 rounded bg-amber-400/70"></span><span id="chart-lag" class="num">—</span></span>
+          </div>
+        </div>
+        <div class="h-36 rounded-lg border border-ink-800 bg-ink-950/60 sm:h-40">
+          <svg id="history-chart" class="size-full" viewBox="0 0 600 140" preserveAspectRatio="none" aria-label="Block height history"></svg>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex flex-col gap-4 sm:gap-5 lg:col-span-4">
+      <div class="panel">
+        <div class="panel-head">
+          <h2 class="panel-title">Local services</h2>
+          <span id="svc-tag" class="chip border-ink-700 bg-ink-850 text-ink-400">Checking</span>
+        </div>
+        <ul id="svc-list" class="divide-y divide-ink-800">
+          <li class="px-4 py-6 text-[13px] text-ink-500">Loading…</li>
+        </ul>
+      </div>
+
+      <div class="panel flex min-h-0 flex-1 flex-col">
+        <div class="panel-head">
+          <h2 class="panel-title">Alerts</h2>
+          <div class="flex gap-1.5">
+            <span id="ch-discord" class="chip border-ink-700 bg-ink-850 text-ink-500">Discord</span>
+            <span id="ch-telegram" class="chip border-ink-700 bg-ink-850 text-ink-500">Telegram</span>
+          </div>
+        </div>
+        <ul id="alerts-list" class="max-h-72 space-y-2 overflow-y-auto p-3 lg:max-h-none lg:flex-1">
+          <li class="px-1 py-4 text-[13px] text-ink-500">No alerts yet. Transitions in sync, height, services and seat status appear here.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <div class="flex items-baseline gap-3">
+        <h2 class="panel-title">Seated validators</h2>
+        <span id="val-count" class="num text-[11px] text-ink-500"></span>
+      </div>
+      <label class="relative w-full sm:w-64">
+        <span class="sr-only">Search validators</span>
+        <svg class="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-ink-500" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>
+        <input id="val-search" type="search" autocomplete="off" placeholder="Name or tice1 address"
+          class="h-8 w-full rounded-lg border border-ink-700 bg-ink-950 pr-3 pl-8 text-[12.5px] text-ink-100 placeholder:text-ink-500 focus:border-ice-400/60 focus:outline-none">
+      </label>
+    </div>
+
+    <div class="hidden max-h-[28rem] overflow-y-auto md:block">
+      <table class="w-full text-left text-[12.5px]">
+        <thead class="sticky top-0 bg-ink-900 text-[10.5px] tracking-[0.08em] text-ink-500 uppercase">
+          <tr>
+            <th class="py-2.5 pr-2 pl-4 font-medium">#</th>
+            <th class="px-2 py-2.5 font-medium">Validator</th>
+            <th class="px-2 py-2.5 font-medium">Slot</th>
+            <th class="px-2 py-2.5 font-medium">Blocks</th>
+            <th class="px-2 py-2.5 font-medium">Vote weight</th>
+            <th class="py-2.5 pr-4 pl-2 font-medium">Address</th>
+          </tr>
+        </thead>
+        <tbody id="val-table"></tbody>
+      </table>
+    </div>
+    <ul id="val-cards" class="max-h-[32rem] divide-y divide-ink-800 overflow-y-auto md:hidden"></ul>
+  </section>
+
+  <footer class="flex flex-wrap items-center justify-between gap-2 pb-2 text-[11px] text-ink-500">
+    <span>Read-only · never touches node, consensus or wallet keys</span>
+    <span id="footer-poll" class="num">—</span>
+  </footer>
+</main>
+
+<div id="toast" role="status" aria-live="polite"
+  class="pointer-events-none fixed right-4 bottom-4 left-4 z-40 translate-y-2 rounded-lg border border-ink-700 bg-ink-850 px-3.5 py-2.5 text-center font-mono text-[12px] text-ink-100 opacity-0 shadow-lg shadow-black/40 transition sm:left-auto sm:text-left"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const POLL_MS = 4000;
+
+const TONE = {
+  ok: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300',
+  warn: 'border-amber-500/30 bg-amber-500/10 text-amber-300',
+  err: 'border-rose-500/30 bg-rose-500/10 text-rose-300',
+  ice: 'border-ice-400/30 bg-ice-400/10 text-ice-300',
+  mute: 'border-ink-700 bg-ink-850 text-ink-400',
+};
+const DOT = { ok: 'bg-emerald-400', warn: 'bg-amber-400', err: 'bg-rose-400', mute: 'bg-ink-500' };
+const BAR = { critical: 'border-l-rose-400', warning: 'border-l-amber-400', ok: 'border-l-emerald-400' };
+const SLOT = {
+  base: 'flex aspect-square items-center justify-center rounded-md border font-mono text-[10px] tabular-nums transition-colors',
+  produced: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300',
+  missed: 'border-rose-500/40 bg-rose-500/15 text-rose-300',
+  next: 'border-ink-300 bg-ink-700 text-ink-100',
+  pending: 'border-ink-700 bg-ink-850 text-ink-500',
+  you: 'ring-2 ring-ice-400 ring-offset-2 ring-offset-ink-900',
+};
+
+let last = null;
+let lastPollOk = null;
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = (n) => (n === null || n === undefined || Number.isNaN(Number(n))) ? '—' : Number(n).toLocaleString('en-US');
+const short = (a) => !a ? '—' : a.length < 20 ? a : `${a.slice(0, 10)}…${a.slice(-6)}`;
+const chip = (tone, text) => `<span class="chip ${TONE[tone]}">${esc(text)}</span>`;
+const setChip = (el, tone, text) => { el.className = `chip ${TONE[tone]}`; el.textContent = text; };
+
+function toast(msg) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.remove('opacity-0', 'translate-y-2');
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => el.classList.add('opacity-0', 'translate-y-2'), 2200);
+}
+
+function setLive(tone, text) {
+  $('live-chip').className = `chip ${TONE[tone]}`;
+  $('live-dot').className = `size-1.5 rounded-full ${DOT[tone]}`;
+  $('live-label').textContent = text;
+}
+
+function renderKpis(n, w) {
+  $('k-height').textContent = '#' + fmt(n.height);
+  $('k-bar').style.width = `${Math.min(100, n.sync_pct)}%`;
+  $('k-target').textContent = `target #${fmt(n.target)} · ${n.sync_pct}%`;
+
+  $('k-final').textContent = '#' + fmt(n.finalized_height);
+  $('k-lag').textContent = `${fmt(n.finality_lag)} blocks behind tip`;
+
+  const sync = $('k-sync');
+  sync.textContent = n.synced ? 'Synced' : 'Syncing';
+  sync.className = `mt-1.5 text-xl font-semibold tracking-tight sm:text-2xl ${n.synced ? 'text-emerald-300' : 'text-amber-300'}`;
+  $('k-stage').textContent = `${n.stage} · v${n.software_version}`;
+
+  $('k-round').textContent = fmt(n.round);
+  $('k-seats').textContent = `${n.produced_in_round} of ${n.seats} slots filled`;
+
+  const age = $('k-age');
+  age.textContent = n.block_age_sec === null ? '—' : `${n.block_age_sec}s`;
+  age.className = `num mt-1.5 text-xl font-semibold tracking-tight sm:text-2xl ${n.block_age_sec > 30 ? 'text-amber-300' : ''}`;
+  $('k-speed').textContent = `${n.blocks_per_sec} blk/s · stall ${n.stall_sec}s`;
+
+  $('k-val-name').textContent = w.name || '—';
+  $('k-val-sub').textContent = !w.name
+    ? 'start with --validator <name>'
+    : w.seated
+      ? `rank #${w.rank} · slot ${w.forging_position} · ${w.blocks_produced} blk`
+      : 'standby · rank >53';
+}
+
+function renderSlots(slots, w, n) {
+  const producedPos = slots.filter((s) => s.blocks_produced > 0).map((s) => s.forging_position);
+  const maxPos = producedPos.length ? Math.max(...producedPos) : 0;
+  const next = slots.find((s) => s.forging_position > maxPos);
+  const missed = slots.filter((s) => s.forging_position < maxPos && s.blocks_produced === 0).length;
+  const produced = producedPos.length;
+  const pending = Math.max(0, slots.length - produced - missed);
+  const me = (w.name || '').toLowerCase();
+
+  $('round-title').textContent = `Round ${fmt(n.round)}`;
+  $('slot-next').textContent = next ? `next: ${next.name}` : 'round complete';
+  $('slot-summary').innerHTML =
+    `<span class="text-emerald-300">${produced}</span> produced · ` +
+    `<span class="${missed ? 'text-rose-300' : ''}">${missed}</span> missed · ${pending} pending`;
+
+  $('slot-grid').innerHTML = slots.map((s) => {
+    const state = s.blocks_produced > 0 ? 'produced'
+      : s.forging_position < maxPos ? 'missed'
+      : (next && s.forging_position === next.forging_position) ? 'next'
+      : 'pending';
+    const mine = me && s.name.toLowerCase() === me;
+    const title = `Slot ${s.forging_position} · ${s.name} · rank #${s.rank} · ${fmt(s.vote_weight_root)} tROOT · ${state}`;
+    return `<div class="${SLOT.base} ${SLOT[state]} ${mine ? SLOT.you : ''}" title="${esc(title)}">${s.forging_position}</div>`;
+  }).join('');
+}
+
+function renderChart(history) {
+  const svg = $('history-chart');
+  if (!history || history.length < 2) {
+    svg.innerHTML = '';
+    $('chart-height').textContent = 'collecting…';
+    $('chart-lag').textContent = '—';
+    return;
+  }
+  const W = 600, H = 140, P = 10;
+  const hs = history.map((p) => p.height);
+  const ls = history.map((p) => p.finality_lag);
+  const minH = Math.min(...hs), maxH = Math.max(...hs), span = Math.max(1, maxH - minH);
+  const maxL = Math.max(20, ...ls);
+  const x = (i) => P + (i / (history.length - 1)) * (W - 2 * P);
+  const yH = (v) => H - P - ((v - minH) / span) * (H - 2 * P);
+  const yL = (v) => H - P - (v / maxL) * (H - 2 * P) * 0.6;
+
+  const line = history.map((p, i) => `${x(i).toFixed(1)},${yH(p.height).toFixed(1)}`).join(' ');
+  const area = `M${x(0).toFixed(1)},${H - P} L` + history.map((p, i) => `${x(i).toFixed(1)},${yH(p.height).toFixed(1)}`).join(' L') + ` L${x(history.length - 1).toFixed(1)},${H - P} Z`;
+  const lag = history.map((p, i) => `${x(i).toFixed(1)},${yL(p.finality_lag).toFixed(1)}`).join(' ');
+
+  svg.innerHTML = `
+    <defs><linearGradient id="hfill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#6ae2e9" stop-opacity=".16"/><stop offset="1" stop-color="#6ae2e9" stop-opacity="0"/></linearGradient></defs>
+    ${[0.25, 0.5, 0.75].map((f) => `<line x1="${P}" x2="${W - P}" y1="${(H * f).toFixed(1)}" y2="${(H * f).toFixed(1)}" stroke="#1b1f28" stroke-width="1" vector-effect="non-scaling-stroke"/>`).join('')}
+    <path d="${area}" fill="url(#hfill)"/>
+    <polyline points="${lag}" fill="none" stroke="#fbbf24" stroke-opacity=".6" stroke-width="1.25" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>
+    <polyline points="${line}" fill="none" stroke="#6ae2e9" stroke-width="1.75" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`;
+  $('chart-height').textContent = `#${fmt(minH)} → #${fmt(maxH)}`;
+  $('chart-lag').textContent = `lag ${ls[ls.length - 1]}`;
+}
+
+function renderServices(info) {
+  const list = $('svc-list');
+  const tag = $('svc-tag');
+  const svcs = (info && info.services) || [];
+  if (!info || !info.available || !svcs.length) {
+    setChip(tag, 'mute', 'unavailable');
+    list.innerHTML = `<li class="px-4 py-6 text-[13px] text-ink-500">${esc((info && info.error) || 'heartwood CLI not reachable')}</li>`;
+    return;
+  }
+  const down = svcs.filter((s) => !s.status.includes('online')).length;
+  setChip(tag, down ? 'err' : 'ok', down ? `${down} down` : `${svcs.length} online`);
+  list.innerHTML = svcs.map((s) => {
+    const online = s.status.includes('online');
+    const role = s.name.replace(/^heartwood-[a-z]+-/, '');
+    return `<li class="px-4 py-3">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex min-w-0 items-center gap-2">
+          <span class="size-1.5 shrink-0 rounded-full ${online ? DOT.ok : DOT.err}"></span>
+          <span class="truncate font-mono text-[13px] text-ink-100">${esc(role)}</span>
+          <span class="num text-[11px] text-ink-500">pid ${esc(s.pid)}</span>
+        </div>
+        ${chip(online ? 'ok' : 'err', s.status)}
+      </div>
+      <dl class="mt-2.5 grid grid-cols-3 gap-2 pl-3.5 text-[11px]">
+        <div><dt class="text-ink-500">Uptime</dt><dd class="num mt-0.5 text-ink-300">${esc(s.uptime)}</dd></div>
+        <div><dt class="text-ink-500">Restarts</dt><dd class="num mt-0.5 ${s.restarts > 0 ? 'text-amber-300' : 'text-ink-300'}">${s.restarts}</dd></div>
+        <div><dt class="text-ink-500">Memory</dt><dd class="num mt-0.5 text-ink-300">${esc(s.ram)}</dd></div>
+      </dl>
+    </li>`;
+  }).join('');
+}
+
+function renderAlerts(alerts, channels) {
+  setChip($('ch-discord'), channels.discord ? 'ok' : 'mute', 'Discord');
+  setChip($('ch-telegram'), channels.telegram ? 'ok' : 'mute', 'Telegram');
+  if (!alerts.length) return;
+  $('alerts-list').innerHTML = alerts.slice(0, 20).map((a) => {
+    const t = new Date(a.timestamp);
+    const time = Number.isNaN(t.getTime()) ? a.timestamp : t.toLocaleTimeString('en-GB');
+    const via = a.delivered && a.delivered.length ? a.delivered.join(', ') : 'local';
+    return `<li class="rounded-lg border border-l-2 border-ink-800 ${BAR[a.severity] || 'border-l-ink-500'} bg-ink-950/60 px-3 py-2">
+      <div class="flex items-baseline justify-between gap-2">
+        <p class="truncate text-[12px] font-medium text-ink-100">${esc(a.title)}</p>
+        <time class="num shrink-0 text-[10.5px] text-ink-500">${esc(time)}</time>
+      </div>
+      <p class="mt-0.5 text-[11.5px] leading-snug text-ink-400">${esc(a.message)}</p>
+      <p class="num mt-1 text-[10px] text-ink-500">via ${esc(via)}</p>
+    </li>`;
+  }).join('');
+}
+
+function renderValidators(validators, watched) {
+  const q = ($('val-search').value || '').trim().toLowerCase();
+  const me = (watched || '').toLowerCase();
+  const maxW = Math.max(1, ...validators.map((v) => v.vote_weight_root || 0));
+  const rows = validators.filter((v) => !q || v.name.toLowerCase().includes(q) || v.address.toLowerCase().includes(q));
+  $('val-count').textContent = q ? `${rows.length} of ${validators.length}` : `${validators.length}`;
+
+  if (!rows.length) {
+    const empty = '<span class="text-ink-500">No seated validator matches.</span>';
+    $('val-table').innerHTML = `<tr><td colspan="6" class="px-4 py-8 text-center">${empty}</td></tr>`;
+    $('val-cards').innerHTML = `<li class="px-4 py-8 text-center">${empty}</li>`;
+    return;
+  }
+
+  $('val-table').innerHTML = rows.map((v) => {
+    const mine = me && v.name.toLowerCase() === me;
+    const pct = ((v.vote_weight_root || 0) / maxW * 100).toFixed(1);
+    return `<tr class="border-t border-ink-800/70 transition-colors hover:bg-ink-850/70 ${mine ? 'bg-ice-400/5' : ''}">
+      <td class="num py-2.5 pr-2 pl-4 text-ink-500">${v.rank}</td>
+      <td class="px-2 py-2.5"><div class="flex items-center gap-2"><span class="font-medium text-ink-100">${esc(v.name)}</span>${mine ? chip('ice', 'you') : ''}</div></td>
+      <td class="num px-2 py-2.5 text-ink-300">${v.forging_position}</td>
+      <td class="px-2 py-2.5">${v.blocks_produced > 0 ? chip('ok', v.blocks_produced) : chip('mute', '0')}</td>
+      <td class="px-2 py-2.5"><div class="flex items-center gap-2.5">
+        <div class="h-1 w-16 overflow-hidden rounded-full bg-ink-800 lg:w-24"><div class="h-full rounded-full bg-ice-400/70" style="width:${pct}%"></div></div>
+        <span class="num text-ink-300">${fmt(v.vote_weight_root)}</span></div></td>
+      <td class="py-2.5 pr-4 pl-2"><button type="button" data-addr="${esc(v.address)}" class="num text-ink-500 transition-colors hover:text-ice-300" title="Copy address">${esc(short(v.address))}</button></td>
+    </tr>`;
+  }).join('');
+
+  $('val-cards').innerHTML = rows.map((v) => {
+    const mine = me && v.name.toLowerCase() === me;
+    return `<li class="px-4 py-3 ${mine ? 'bg-ice-400/5' : ''}">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex min-w-0 items-center gap-2.5">
+          <span class="num w-7 shrink-0 text-[12px] text-ink-500">#${v.rank}</span>
+          <span class="truncate text-[13px] font-medium text-ink-100">${esc(v.name)}</span>
+          ${mine ? chip('ice', 'you') : ''}
+        </div>
+        ${v.blocks_produced > 0 ? chip('ok', `${v.blocks_produced} blk`) : chip('mute', '0 blk')}
+      </div>
+      <div class="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px]">
+        <span class="num whitespace-nowrap text-ink-400">slot ${v.forging_position} · ${fmt(v.vote_weight_root)} tROOT</span>
+        <button type="button" data-addr="${esc(v.address)}" class="num whitespace-nowrap text-ink-500 hover:text-ice-300">${esc(short(v.address))}</button>
+      </div>
+    </li>`;
+  }).join('');
+}
+
+function render(snap) {
+  last = snap;
+  const cfg = snap.config || {};
+  $('net-chip').textContent = cfg.network || '—';
+  renderServices(snap.services);
+  renderAlerts(snap.alerts || [], cfg.alert_channels || {});
+
+  const banner = $('err-banner');
+  if (!snap.api_online || !snap.node) {
+    setLive('err', 'API offline');
+    banner.classList.remove('hidden');
+    banner.textContent = `Relay API unreachable at ${cfg.api_url || '?'} — ${snap.api_error || 'unknown error'}`;
+    return;
+  }
+  banner.classList.add('hidden');
+
+  const n = snap.node;
+  const w = snap.watched_validator || {};
+  setLive(n.synced ? 'ok' : 'warn', n.synced ? `Live · chain ${n.chain_id}` : `Syncing ${n.sync_pct}%`);
+  setChip($('validator-chip'), w.seated ? 'ice' : 'mute', w.name ? `${w.name} · ${w.seated ? 'seated #' + w.rank : 'standby'}` : 'no validator');
+  $('meta-line').textContent = `${n.release || 'v' + n.software_version} · ${cfg.api_url}`;
+
+  renderKpis(n, w);
+  renderSlots(snap.round_slots || [], w, n);
+  renderChart(snap.history || []);
+  renderValidators(snap.validators || [], w.name);
+}
+
+async function poll() {
+  try {
+    const r = await fetch('/api/snapshot', { cache: 'no-store' });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    render(await r.json());
+    lastPollOk = new Date();
+    $('footer-poll').textContent = `updated ${lastPollOk.toLocaleTimeString('en-GB')} · every ${POLL_MS / 1000}s`;
+  } catch (e) {
+    setLive('err', 'Monitor offline');
+  }
+}
+
+$('val-search').addEventListener('input', () => {
+  if (last) renderValidators(last.validators || [], last.watched_validator && last.watched_validator.name);
+});
+
+document.addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-addr]');
+  if (!btn) return;
+  await navigator.clipboard.writeText(btn.dataset.addr);
+  toast('Address copied');
+});
+
+$('copy-proof-btn').addEventListener('click', async () => {
+  if (!last || !last.raw_sync_proof) { toast('No sync proof yet'); return; }
+  await navigator.clipboard.writeText(JSON.stringify(last.raw_sync_proof, null, 2));
+  toast('Sync proof JSON copied');
+});
+
+$('test-alert-btn').addEventListener('click', async () => {
+  try {
+    const r = await fetch('/api/test-alert', { method: 'POST' });
+    const d = await r.json();
+    const via = d.entry && d.entry.delivered && d.entry.delivered.length ? d.entry.delivered.join(', ') : 'local log only';
+    toast(`Test alert sent · ${via}`);
+    poll();
+  } catch (e) {
+    toast('Test alert failed');
+  }
+});
+
+poll();
+setInterval(poll, POLL_MS);
+</script>
+</body>
+</html>
